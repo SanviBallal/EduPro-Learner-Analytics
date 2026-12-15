@@ -322,6 +322,65 @@ with col2:
 
     st.plotly_chart(fig, use_container_width=True)
 
+# ==========================================
+# KEY BUSINESS INSIGHTS
+# ==========================================
+
+st.header("💡 Key Business Insights")
+
+if not filtered_data.empty:
+
+    # Most popular course category
+    category_counts = filtered_data["CourseCategory"].value_counts()
+    popular_category = category_counts.idxmax()
+    popular_category_count = category_counts.max()
+
+    # Highest revenue-generating category
+    category_revenue = (
+        filtered_data.groupby("CourseCategory")["Amount"].sum()
+    )
+    highest_revenue_category = category_revenue.idxmax()
+    highest_revenue = category_revenue.max()
+
+    # Most popular course level
+    level_counts = filtered_data["CourseLevel"].value_counts()
+    popular_level = level_counts.idxmax()
+
+    # Free and paid enrollment percentages
+    paid_percentage = (
+        filtered_data["EnrollmentType"].eq("Paid").mean() * 100
+    )
+    free_percentage = (
+        filtered_data["EnrollmentType"].eq("Free").mean() * 100
+    )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.info(
+            f"🏆 **Most Popular Category:** {popular_category} "
+            f"({popular_category_count:,} enrollments)"
+        )
+
+        st.info(
+            f"📈 **Highest Revenue Category:** "
+            f"{highest_revenue_category} "
+            f"(₹{highest_revenue:,.2f})"
+        )
+
+    with col2:
+        st.info(
+            f"📚 **Most Popular Course Level:** {popular_level}"
+        )
+
+        st.info(
+            f"💰 **Paid Enrollments:** {paid_percentage:.2f}% "
+            f"| **Free Enrollments:** {free_percentage:.2f}%"
+        )
+
+else:
+    st.warning("No data available for the selected filters.")
+
 st.divider()
 
 # ==========================================
