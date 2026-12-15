@@ -13,7 +13,7 @@ st.set_page_config(
 # Load dataset
 @st.cache_data
 def load_data():
-    data = pd.read_csv("data/EduPro_Master_Dataset.csv")
+    data = pd.read_csv("EduPro_Master_Dataset.csv")
     return data
 
 master_data = load_data()
