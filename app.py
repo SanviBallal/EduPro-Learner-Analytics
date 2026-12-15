@@ -13,6 +13,26 @@ st.set_page_config(
     layout="wide"
 )
 
+# ==========================================
+# CUSTOM DESIGN
+# ==========================================
+
+st.markdown("""
+<style>
+.main {
+    background-color: #f7f9fc;
+}
+[data-testid="stMetric"] {
+    background-color: white;
+    padding: 18px;
+    border-radius: 10px;
+    border: 1px solid #e5e7eb;
+}
+h1, h2, h3 {
+    color: #243b53;
+}
+</style>
+""", unsafe_allow_html=True)
 
 # ==========================================
 # LOAD DATASET
@@ -21,9 +41,13 @@ st.set_page_config(
 @st.cache_data
 def load_data():
     data = pd.read_csv("EduPro_Master_Dataset.csv")
-    data["TransactionDate"] = pd.to_datetime(data["TransactionDate"])
+    data["TransactionDate"] = pd.to_datetime(
+        data["TransactionDate"]
+    )
     return data
 
+
+master_data = load_data()
 
 # ==========================================
 # CHART FORMATTING FUNCTION
@@ -40,15 +64,18 @@ def format_chart(fig):
     return fig
 
 
-master_data = load_data()
 # ==========================================
 # DASHBOARD TITLE
 # ==========================================
 
-st.title("🎓 EduPro - Learner Analytics Dashboard")
+st.title("🎓 EduPro Analytics Dashboard")
+
 st.markdown(
     "### Learner Demographics and Course Enrollment Behavior Analysis"
 )
+
+st.caption("Interactive Educational Data Analytics | 2025")
+
 st.divider()
 
 # ==========================================
@@ -56,13 +83,23 @@ st.divider()
 # ==========================================
 
 st.sidebar.title("🔍 Dashboard Filters")
+st.sidebar.markdown("Select filters to explore the data.")
 
 filtered_data = master_data.copy()
 
-def add_filter(column, label):
-    global filtered_data
+filter_columns = {
+    "AgeGroup": "Learner Age Group",
+    "LearnerGender": "Learner Gender",
+    "CourseCategory": "Course Category",
+    "CourseLevel": "Course Level",
+    "EnrollmentType": "Enrollment Type"
+}
 
-    options = sorted(filtered_data[column].dropna().unique().tolist())
+for column, label in filter_columns.items():
+
+    options = sorted(
+        filtered_data[column].dropna().unique().tolist()
+    )
 
     selected = st.sidebar.multiselect(
         label,
@@ -70,18 +107,23 @@ def add_filter(column, label):
         default=options
     )
 
-    if selected:
-        filtered_data = filtered_data[
-            filtered_data[column].isin(selected)
-        ]
-    else:
-        filtered_data = filtered_data.iloc[0:0]
+    filtered_data = filtered_data[
+        filtered_data[column].isin(selected)
+    ]
 
-add_filter("AgeGroup", "Learner Age Group")
-add_filter("LearnerGender", "Learner Gender")
-add_filter("CourseCategory", "Course Category")
-add_filter("CourseLevel", "Course Level")
-add_filter("EnrollmentType", "Enrollment Type")
+if st.sidebar.button("Reset Filters"):
+    st.rerun()
+
+st.sidebar.divider()
+st.sidebar.caption("EduPro Analytics Dashboard")
+
+# ==========================================
+# CHECK FILTERED DATA
+# ==========================================
+
+if filtered_data.empty:
+    st.warning("No records match the selected filters.")
+    st.stop()
 
 # ==========================================
 # KPI CALCULATIONS
@@ -92,18 +134,47 @@ total_learners = filtered_data["UserID"].nunique()
 total_courses = filtered_data["CourseID"].nunique()
 total_revenue = filtered_data["Amount"].sum()
 
+average_transaction = filtered_data["Amount"].mean()
+
 # ==========================================
 # KPI DISPLAY
 # ==========================================
 
-st.subheader("📊 Key Performance Indicators")
+st.header("📊 Key Performance Indicators")
 
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("Total Transactions", f"{total_transactions:,}")
-col2.metric("Total Learners", f"{total_learners:,}")
-col3.metric("Total Courses", f"{total_courses:,}")
-col4.metric("Total Revenue", f"₹{total_revenue:,.2f}")
+col1.metric(
+    "Total Transactions",
+    f"{total_transactions:,}"
+)
+
+col2.metric(
+    "Total Learners",
+    f"{total_learners:,}"
+)
+
+col3.metric(
+    "Total Courses",
+    f"{total_courses:,}"
+)
+
+col4.metric(
+    "Total Revenue",
+    f"₹{total_revenue:,.2f}"
+)
+
+col1, col2 = st.columns(2)
+
+col1.metric(
+    "Average Transaction Amount",
+    f"₹{average_transaction:,.2f}"
+)
+
+col2.metric(
+    "Paid Enrollments",
+    f"{(filtered_data['EnrollmentType'] == 'Paid').sum():,}"
+)
 
 st.divider()
 
@@ -116,6 +187,7 @@ st.header("👥 Learner Demographics")
 col1, col2 = st.columns(2)
 
 with col1:
+
     age_data = (
         filtered_data.groupby("AgeGroup")["UserID"]
         .nunique()
@@ -131,9 +203,13 @@ with col1:
         text="Learner_Count"
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(
+        format_chart(fig),
+        use_container_width=True
+    )
 
 with col2:
+
     gender_data = (
         filtered_data.groupby("LearnerGender")["UserID"]
         .nunique()
@@ -148,7 +224,10 @@ with col2:
         hole=0.4
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(
+        format_chart(fig),
+        use_container_width=True
+    )
 
 st.divider()
 
@@ -161,6 +240,7 @@ st.header("📚 Course Enrollment Analysis")
 col1, col2 = st.columns(2)
 
 with col1:
+
     category_data = (
         filtered_data.groupby("CourseCategory")
         .size()
@@ -172,15 +252,20 @@ with col1:
         category_data,
         x="CourseCategory",
         y="Enrollments",
-        title="Course Category Enrollment",
         color="Enrollments",
+        title="Enrollment by Course Category",
         text="Enrollments"
     )
 
     fig.update_layout(xaxis_tickangle=-45)
-    st.plotly_chart(fig, use_container_width=True)
+
+    st.plotly_chart(
+        format_chart(fig),
+        use_container_width=True
+    )
 
 with col2:
+
     enrollment_data = (
         filtered_data.groupby("EnrollmentType")
         .size()
@@ -195,7 +280,10 @@ with col2:
         hole=0.4
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(
+        format_chart(fig),
+        use_container_width=True
+    )
 
 # Course level distribution
 
@@ -214,7 +302,10 @@ fig = px.bar(
     text="Enrollments"
 )
 
-st.plotly_chart(fig, use_container_width=True)
+st.plotly_chart(
+    format_chart(fig),
+    use_container_width=True
+)
 
 st.divider()
 
@@ -227,6 +318,7 @@ st.header("💰 Revenue Analysis")
 col1, col2 = st.columns(2)
 
 with col1:
+
     category_revenue = (
         filtered_data.groupby("CourseCategory")["Amount"]
         .sum()
@@ -238,14 +330,19 @@ with col1:
         category_revenue,
         x="CourseCategory",
         y="Total_Revenue",
-        title="Revenue by Course Category",
-        color="Total_Revenue"
+        color="Total_Revenue",
+        title="Revenue by Course Category"
     )
 
     fig.update_layout(xaxis_tickangle=-45)
-    st.plotly_chart(fig, use_container_width=True)
+
+    st.plotly_chart(
+        format_chart(fig),
+        use_container_width=True
+    )
 
 with col2:
+
     payment_data = (
         filtered_data.groupby("PaymentMethod")["Amount"]
         .sum()
@@ -260,7 +357,10 @@ with col2:
         hole=0.4
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(
+        format_chart(fig),
+        use_container_width=True
+    )
 
 # Top 10 revenue generating courses
 
@@ -285,7 +385,11 @@ fig = px.bar(
 )
 
 fig.update_layout(xaxis_tickangle=-45)
-st.plotly_chart(fig, use_container_width=True)
+
+st.plotly_chart(
+    format_chart(fig),
+    use_container_width=True
+)
 
 st.divider()
 
@@ -305,18 +409,21 @@ monthly_data = (
     .sort_values("TransactionMonth")
 )
 
-monthly_data["Month"] = monthly_data["TransactionMonth"].map(
-    {
-        1: "Jan", 2: "Feb", 3: "Mar",
-        4: "Apr", 5: "May", 6: "Jun",
-        7: "Jul", 8: "Aug", 9: "Sep",
-        10: "Oct", 11: "Nov", 12: "Dec"
-    }
-)
+month_names = {
+    1: "Jan", 2: "Feb", 3: "Mar",
+    4: "Apr", 5: "May", 6: "Jun",
+    7: "Jul", 8: "Aug", 9: "Sep",
+    10: "Oct", 11: "Nov", 12: "Dec"
+}
+
+monthly_data["Month"] = monthly_data[
+    "TransactionMonth"
+].map(month_names)
 
 col1, col2 = st.columns(2)
 
 with col1:
+
     fig = px.line(
         monthly_data,
         x="Month",
@@ -325,9 +432,13 @@ with col1:
         title="Monthly Enrollment Trend"
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(
+        format_chart(fig),
+        use_container_width=True
+    )
 
 with col2:
+
     fig = px.line(
         monthly_data,
         x="Month",
@@ -336,7 +447,12 @@ with col2:
         title="Monthly Revenue Trend"
     )
 
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(
+        format_chart(fig),
+        use_container_width=True
+    )
+
+st.divider()
 
 # ==========================================
 # KEY BUSINESS INSIGHTS
@@ -344,74 +460,93 @@ with col2:
 
 st.header("💡 Key Business Insights")
 
-if not filtered_data.empty:
+category_counts = filtered_data[
+    "CourseCategory"
+].value_counts()
 
-    # Most popular course category
-    category_counts = filtered_data["CourseCategory"].value_counts()
-    popular_category = category_counts.idxmax()
-    popular_category_count = category_counts.max()
+category_revenue = filtered_data.groupby(
+    "CourseCategory"
+)["Amount"].sum()
 
-    # Highest revenue-generating category
-    category_revenue = (
-        filtered_data.groupby("CourseCategory")["Amount"].sum()
+level_counts = filtered_data[
+    "CourseLevel"
+].value_counts()
+
+popular_category = category_counts.idxmax()
+highest_revenue_category = category_revenue.idxmax()
+popular_level = level_counts.idxmax()
+
+paid_percentage = (
+    (filtered_data["EnrollmentType"] == "Paid").mean() * 100
+)
+
+free_percentage = (
+    (filtered_data["EnrollmentType"] == "Free").mean() * 100
+)
+
+col1, col2 = st.columns(2)
+
+with col1:
+
+    st.info(
+        f"🏆 **Most Popular Category:** {popular_category} "
+        f"({category_counts.max():,} enrollments)"
     )
-    highest_revenue_category = category_revenue.idxmax()
-    highest_revenue = category_revenue.max()
 
-    # Most popular course level
-    level_counts = filtered_data["CourseLevel"].value_counts()
-    popular_level = level_counts.idxmax()
-
-    # Free and paid enrollment percentages
-    paid_percentage = (
-        filtered_data["EnrollmentType"].eq("Paid").mean() * 100
-    )
-    free_percentage = (
-        filtered_data["EnrollmentType"].eq("Free").mean() * 100
+    st.info(
+        f"📈 **Highest Revenue Category:** "
+        f"{highest_revenue_category} "
+        f"(₹{category_revenue.max():,.2f})"
     )
 
-    col1, col2 = st.columns(2)
+with col2:
 
-    with col1:
-        st.info(
-            f"🏆 **Most Popular Category:** {popular_category} "
-            f"({popular_category_count:,} enrollments)"
-        )
+    st.info(
+        f"📚 **Most Popular Course Level:** {popular_level}"
+    )
 
-        st.info(
-            f"📈 **Highest Revenue Category:** "
-            f"{highest_revenue_category} "
-            f"(₹{highest_revenue:,.2f})"
-        )
+    st.info(
+        f"💰 **Paid Enrollments:** {paid_percentage:.2f}% "
+        f"| **Free Enrollments:** {free_percentage:.2f}%"
+    )
 
-    with col2:
-        st.info(
-            f"📚 **Most Popular Course Level:** {popular_level}"
-        )
+st.divider()
 
-        st.info(
-            f"💰 **Paid Enrollments:** {paid_percentage:.2f}% "
-            f"| **Free Enrollments:** {free_percentage:.2f}%"
-        )
+# ==========================================
+# DOWNLOAD FILTERED DATASET
+# ==========================================
 
-else:
-    st.warning("No data available for the selected filters.")
+st.header("📥 Download Filtered Dataset")
+
+# Exclude personal information from exports
+safe_columns = [
+    column for column in filtered_data.columns
+    if column not in ["UserName", "Email"]
+]
+
+download_data = filtered_data[safe_columns]
+
+csv_data = download_data.to_csv(
+    index=False
+).encode("utf-8")
+
+st.download_button(
+    label="⬇️ Download Filtered Dataset (CSV)",
+    data=csv_data,
+    file_name="EduPro_Filtered_Dataset.csv",
+    mime="text/csv"
+)
+
+st.caption(
+    "Personal names and email addresses are excluded from downloads."
+)
 
 st.divider()
 
 # ==========================================
 # DATASET PREVIEW
 # ==========================================
-st.subheader("📥 Download Filtered Dataset")
 
-csv_data = filtered_data.to_csv(index=False).encode("utf-8")
-
-st.download_button(
-    label="Download Dataset as CSV",
-    data=csv_data,
-    file_name="EduPro_Filtered_Dataset.csv",
-    mime="text/csv"
-)
 st.header("📋 Dataset Preview")
 
 preview_columns = [
@@ -428,8 +563,15 @@ preview_columns = [
 
 st.dataframe(
     filtered_data[preview_columns].head(10),
-    use_container_width=True
+    use_container_width=True,
+    hide_index=True
 )
+
+# ==========================================
+# FOOTER
+# ==========================================
+
+st.divider()
 
 st.caption(
     "EduPro Analytics Dashboard | Data Analysis Project | 2025"
