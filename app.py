@@ -327,7 +327,16 @@ st.divider()
 # ==========================================
 # DATASET PREVIEW
 # ==========================================
+st.subheader("📥 Download Filtered Dataset")
 
+csv_data = filtered_data.to_csv(index=False).encode("utf-8")
+
+st.download_button(
+    label="Download Dataset as CSV",
+    data=csv_data,
+    file_name="EduPro_Filtered_Dataset.csv",
+    mime="text/csv"
+)
 st.header("📋 Dataset Preview")
 
 preview_columns = [
