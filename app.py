@@ -3,43 +3,350 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 
-# Page configuration
+# ==========================================
+# PAGE CONFIGURATION
+# ==========================================
+
 st.set_page_config(
-    page_title="EduPro Dashboard",
+    page_title="EduPro Analytics Dashboard",
     page_icon="🎓",
     layout="wide"
 )
 
-# Load dataset
+# ==========================================
+# LOAD DATASET
+# ==========================================
+
 @st.cache_data
 def load_data():
     data = pd.read_csv("EduPro_Master_Dataset.csv")
+    data["TransactionDate"] = pd.to_datetime(data["TransactionDate"])
     return data
 
 master_data = load_data()
 
-# Dashboard title
-st.title("🎓 EduPro - Learner Demographics & Course Enrollment")
-st.markdown("### Interactive Data Analytics Dashboard")
+# ==========================================
+# DASHBOARD TITLE
+# ==========================================
+
+st.title("🎓 EduPro - Learner Analytics Dashboard")
+st.markdown(
+    "### Learner Demographics and Course Enrollment Behavior Analysis"
+)
 st.divider()
 
-# KPI calculations
-total_transactions = len(master_data)
-total_learners = master_data["UserID"].nunique()
-total_courses = master_data["CourseID"].nunique()
-total_revenue = master_data["Amount"].sum()
+# ==========================================
+# SIDEBAR FILTERS
+# ==========================================
 
-# Display KPIs
+st.sidebar.title("🔍 Dashboard Filters")
+
+filtered_data = master_data.copy()
+
+def add_filter(column, label):
+    global filtered_data
+
+    options = sorted(filtered_data[column].dropna().unique().tolist())
+
+    selected = st.sidebar.multiselect(
+        label,
+        options,
+        default=options
+    )
+
+    if selected:
+        filtered_data = filtered_data[
+            filtered_data[column].isin(selected)
+        ]
+    else:
+        filtered_data = filtered_data.iloc[0:0]
+
+add_filter("AgeGroup", "Learner Age Group")
+add_filter("LearnerGender", "Learner Gender")
+add_filter("CourseCategory", "Course Category")
+add_filter("CourseLevel", "Course Level")
+add_filter("EnrollmentType", "Enrollment Type")
+
+# ==========================================
+# KPI CALCULATIONS
+# ==========================================
+
+total_transactions = len(filtered_data)
+total_learners = filtered_data["UserID"].nunique()
+total_courses = filtered_data["CourseID"].nunique()
+total_revenue = filtered_data["Amount"].sum()
+
+# ==========================================
+# KPI DISPLAY
+# ==========================================
+
+st.subheader("📊 Key Performance Indicators")
+
 col1, col2, col3, col4 = st.columns(4)
 
 col1.metric("Total Transactions", f"{total_transactions:,}")
 col2.metric("Total Learners", f"{total_learners:,}")
-col3.metric("Total Courses", total_courses)
+col3.metric("Total Courses", f"{total_courses:,}")
 col4.metric("Total Revenue", f"₹{total_revenue:,.2f}")
 
 st.divider()
 
-st.success("EduPro dataset loaded successfully!")
+# ==========================================
+# LEARNER DEMOGRAPHICS
+# ==========================================
 
-st.subheader("Dataset Preview")
-st.dataframe(master_data.head(10), use_container_width=True)
+st.header("👥 Learner Demographics")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    age_data = (
+        filtered_data.groupby("AgeGroup")["UserID"]
+        .nunique()
+        .reset_index(name="Learner_Count")
+    )
+
+    fig = px.bar(
+        age_data,
+        x="AgeGroup",
+        y="Learner_Count",
+        color="AgeGroup",
+        title="Learner Distribution by Age Group",
+        text="Learner_Count"
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+with col2:
+    gender_data = (
+        filtered_data.groupby("LearnerGender")["UserID"]
+        .nunique()
+        .reset_index(name="Learner_Count")
+    )
+
+    fig = px.pie(
+        gender_data,
+        names="LearnerGender",
+        values="Learner_Count",
+        title="Learner Gender Distribution",
+        hole=0.4
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+
+# ==========================================
+# COURSE ENROLLMENT ANALYSIS
+# ==========================================
+
+st.header("📚 Course Enrollment Analysis")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    category_data = (
+        filtered_data.groupby("CourseCategory")
+        .size()
+        .reset_index(name="Enrollments")
+        .sort_values("Enrollments", ascending=False)
+    )
+
+    fig = px.bar(
+        category_data,
+        x="CourseCategory",
+        y="Enrollments",
+        title="Course Category Enrollment",
+        color="Enrollments",
+        text="Enrollments"
+    )
+
+    fig.update_layout(xaxis_tickangle=-45)
+    st.plotly_chart(fig, use_container_width=True)
+
+with col2:
+    enrollment_data = (
+        filtered_data.groupby("EnrollmentType")
+        .size()
+        .reset_index(name="Enrollments")
+    )
+
+    fig = px.pie(
+        enrollment_data,
+        names="EnrollmentType",
+        values="Enrollments",
+        title="Free vs Paid Enrollment",
+        hole=0.4
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+# Course level distribution
+
+level_data = (
+    filtered_data.groupby("CourseLevel")
+    .size()
+    .reset_index(name="Enrollments")
+)
+
+fig = px.bar(
+    level_data,
+    x="CourseLevel",
+    y="Enrollments",
+    color="CourseLevel",
+    title="Course Level Distribution",
+    text="Enrollments"
+)
+
+st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+
+# ==========================================
+# REVENUE ANALYSIS
+# ==========================================
+
+st.header("💰 Revenue Analysis")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    category_revenue = (
+        filtered_data.groupby("CourseCategory")["Amount"]
+        .sum()
+        .reset_index(name="Total_Revenue")
+        .sort_values("Total_Revenue", ascending=False)
+    )
+
+    fig = px.bar(
+        category_revenue,
+        x="CourseCategory",
+        y="Total_Revenue",
+        title="Revenue by Course Category",
+        color="Total_Revenue"
+    )
+
+    fig.update_layout(xaxis_tickangle=-45)
+    st.plotly_chart(fig, use_container_width=True)
+
+with col2:
+    payment_data = (
+        filtered_data.groupby("PaymentMethod")["Amount"]
+        .sum()
+        .reset_index(name="Total_Revenue")
+    )
+
+    fig = px.pie(
+        payment_data,
+        names="PaymentMethod",
+        values="Total_Revenue",
+        title="Revenue by Payment Method",
+        hole=0.4
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+# Top 10 revenue generating courses
+
+top_courses = (
+    filtered_data.groupby("CourseName")
+    .agg(
+        Total_Revenue=("Amount", "sum"),
+        Total_Enrollments=("TransactionID", "count")
+    )
+    .reset_index()
+    .sort_values("Total_Revenue", ascending=False)
+    .head(10)
+)
+
+fig = px.bar(
+    top_courses,
+    x="CourseName",
+    y="Total_Revenue",
+    color="Total_Revenue",
+    title="Top 10 Revenue-Generating Courses",
+    hover_data=["Total_Enrollments"]
+)
+
+fig.update_layout(xaxis_tickangle=-45)
+st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+
+# ==========================================
+# MONTHLY TRENDS
+# ==========================================
+
+st.header("📅 Monthly Trends")
+
+monthly_data = (
+    filtered_data.groupby("TransactionMonth")
+    .agg(
+        Enrollments=("TransactionID", "count"),
+        Revenue=("Amount", "sum")
+    )
+    .reset_index()
+    .sort_values("TransactionMonth")
+)
+
+monthly_data["Month"] = monthly_data["TransactionMonth"].map(
+    {
+        1: "Jan", 2: "Feb", 3: "Mar",
+        4: "Apr", 5: "May", 6: "Jun",
+        7: "Jul", 8: "Aug", 9: "Sep",
+        10: "Oct", 11: "Nov", 12: "Dec"
+    }
+)
+
+col1, col2 = st.columns(2)
+
+with col1:
+    fig = px.line(
+        monthly_data,
+        x="Month",
+        y="Enrollments",
+        markers=True,
+        title="Monthly Enrollment Trend"
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+with col2:
+    fig = px.line(
+        monthly_data,
+        x="Month",
+        y="Revenue",
+        markers=True,
+        title="Monthly Revenue Trend"
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+
+# ==========================================
+# DATASET PREVIEW
+# ==========================================
+
+st.header("📋 Dataset Preview")
+
+preview_columns = [
+    "TransactionID",
+    "LearnerAge",
+    "LearnerGender",
+    "CourseName",
+    "CourseCategory",
+    "CourseLevel",
+    "EnrollmentType",
+    "Amount",
+    "TransactionDate"
+]
+
+st.dataframe(
+    filtered_data[preview_columns].head(10),
+    use_container_width=True
+)
+
+st.caption(
+    "EduPro Analytics Dashboard | Data Analysis Project | 2025"
+)
