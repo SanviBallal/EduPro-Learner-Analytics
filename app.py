@@ -13,6 +13,7 @@ st.set_page_config(
     layout="wide"
 )
 
+
 # ==========================================
 # LOAD DATASET
 # ==========================================
@@ -23,8 +24,23 @@ def load_data():
     data["TransactionDate"] = pd.to_datetime(data["TransactionDate"])
     return data
 
-master_data = load_data()
 
+# ==========================================
+# CHART FORMATTING FUNCTION
+# ==========================================
+
+def format_chart(fig):
+    fig.update_layout(
+        template="plotly_white",
+        font=dict(size=13),
+        title_font=dict(size=18),
+        margin=dict(l=40, r=40, t=60, b=40),
+        hoverlabel=dict(font_size=13)
+    )
+    return fig
+
+
+master_data = load_data()
 # ==========================================
 # DASHBOARD TITLE
 # ==========================================
